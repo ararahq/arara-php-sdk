@@ -124,4 +124,16 @@ final class ResourcesTest extends TestCase
         $this->assertSame('/v1/conversations/a%3Fb/messages', $http->request(2)->getUri()->getPath());
         $this->assertSame('/v1/organizations/me/numbers/a%2Fb/warming', $http->request(3)->getUri()->getPath());
     }
+
+    public function test_conversation_reply_can_carry_media(): void
+    {
+        $http = new RecordingClient([new Response(200, [], '{}'), new Response(200, [], '{}')]);
+        $conversations = (new Arara(new Config(apiKey: 'k'), $http->client))->conversations;
+
+        $conversations->reply('c1', mediaUrl: 'https://x.test/a.pdf');
+        $conversations->reply('c1', 'oi');
+
+        $this->assertSame('{"conversationId":"c1","body":"","mediaUrl":"https:\\/\\/x.test\\/a.pdf"}', (string) $http->request(0)->getBody());
+        $this->assertSame('{"conversationId":"c1","body":"oi"}', (string) $http->request(1)->getBody());
+    }
 }

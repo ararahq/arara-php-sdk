@@ -47,15 +47,19 @@ final class Conversations extends BaseResource
     }
 
     /**
-     * POST /v1/conversations/reply
+     * POST /v1/conversations/reply (informe `body`, `mediaUrl` ou os dois).
      *
      * @return array<string, mixed>
      */
-    public function reply(string $conversationId, string $body): array
+    public function reply(string $conversationId, string $body = '', ?string $mediaUrl = null): array
     {
-        return $this->httpPost('conversations/reply', [
-            'json' => ['conversationId' => $conversationId, 'body' => $body],
-        ]);
+        $payload = ['conversationId' => $conversationId, 'body' => $body];
+
+        if ($mediaUrl !== null) {
+            $payload['mediaUrl'] = $mediaUrl;
+        }
+
+        return $this->httpPost('conversations/reply', ['json' => $payload]);
     }
 
     /**
