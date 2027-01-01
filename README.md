@@ -41,10 +41,12 @@ A permissão é conferida por método e caminho. Chave `ADMIN` libera tudo. Sem 
 | `contacts` | `READ` | `CONTACTS_WRITE` |
 | `conversations` | `READ` | `ADMIN` |
 | `wallet->transactions()` | `READ` | n/a |
-| `wallet` auto-recharge | `ADMIN` | `ADMIN` |
+| `wallet` auto-recharge | `ADMIN` | nenhuma chave (só pessoa logada) |
 | `smartLinks` | `ADMIN` | `ADMIN` |
 | `optOuts` | `ADMIN` | `ADMIN` |
 | `auth()->me()` | `ADMIN` | n/a |
+
+Só uma pessoa logada altera a recarga automática: a API recusa essa escrita a chaves de API (`403 DASHBOARD_ONLY`). Altere pelo painel.
 
 Alguns recursos também dependem do plano da conta e do papel de quem criou a chave.
 
