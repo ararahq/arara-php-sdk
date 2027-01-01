@@ -148,4 +148,18 @@ final class Messages extends BaseResource
     {
         return $this->httpGet('messages', ['query' => ['batchId' => $batchId]]);
     }
+
+    /**
+     * POST /v1/messages/webhook: envio por uma chave que já tem número e template vinculados no painel.
+     *
+     * Aceita `['phone' => ..., 'name' => ..., 'variables' => [...]]` para um envio ou `['leads' => [...]]` para
+     * vários. A mesma Idempotency-Key com outro conteúdo é recusada com 409.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public function sendWithKeyTemplate(array $payload, ?string $idempotencyKey = null): array
+    {
+        return $this->httpPost('messages/webhook', $this->withIdempotencyKey(['json' => $payload], $idempotencyKey));
+    }
 }

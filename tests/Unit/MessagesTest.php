@@ -254,4 +254,18 @@ final class MessagesTest extends TestCase
         $this->assertSame('/v1/messages', $http->request(0)->getUri()->getPath());
         $this->assertSame('batchId=b1', $http->request(0)->getUri()->getQuery());
     }
+
+    public function test_send_with_key_template_posts_to_the_key_webhook_route_and_retries_with_one_key(): void
+    {
+        $http = new RecordingClient([new Response(503), new Response(202, [], '{"status":"PENDING"}')]);
+
+        $result = (new Messages($http->client))->sendWithKeyTemplate(['phone' => '+5511987654321', 'variables' => ['Ana']]);
+
+        $this->assertSame('PENDING', $result['status']);
+        $this->assertSame('/v1/messages/webhook', $http->request(0)->getUri()->getPath());
+        $this->assertSame('{"phone":"+5511987654321","variables":["Ana"]}', (string) $http->request(0)->getBody());
+        $key = $http->request(0)->getHeaderLine('Idempotency-Key');
+        $this->assertMatchesRegularExpression(self::UUID_V4, $key);
+        $this->assertSame($key, $http->request(1)->getHeaderLine('Idempotency-Key'));
+    }
 }
