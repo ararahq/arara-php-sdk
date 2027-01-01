@@ -9,6 +9,7 @@ use Arara\Resources\Auth;
 use Arara\Resources\Campaigns;
 use Arara\Resources\Contacts;
 use Arara\Resources\Conversations;
+use Arara\Resources\Media;
 use Arara\Resources\Messages;
 use Arara\Resources\Numbers;
 use Arara\Resources\OptOuts;
@@ -24,6 +25,8 @@ final class Arara
     public const VERSION = '2.0.1';
 
     public readonly Messages $messages;
+
+    public readonly Media $media;
 
     public readonly Templates $templates;
 
@@ -48,6 +51,7 @@ final class Arara
         $client = $http ?? self::createClient($config);
 
         $this->messages = new Messages($client);
+        $this->media = new Media($client);
         $this->templates = new Templates($client);
         $this->contacts = new Contacts($client);
         $this->conversations = new Conversations($client);

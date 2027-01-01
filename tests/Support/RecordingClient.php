@@ -37,6 +37,7 @@ final class RecordingClient
         $this->client = new Client([
             'base_uri' => Arara::baseUri($config),
             'handler' => $stack,
+            'headers' => ['Content-Type' => 'application/json'],
         ]);
     }
 
