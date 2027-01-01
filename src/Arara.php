@@ -22,7 +22,7 @@ use GuzzleHttp\Middleware;
 
 final class Arara
 {
-    public const VERSION = '2.0.1';
+    public const VERSION = '2.1.0';
 
     public readonly Messages $messages;
 
