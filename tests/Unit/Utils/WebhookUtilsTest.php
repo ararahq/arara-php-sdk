@@ -109,4 +109,20 @@ final class WebhookUtilsTest extends TestCase
         );
         $this->assertMatchesRegularExpression('/^sha256=[0-9a-f]{64}$/', $signature);
     }
+
+    public function testShouldRecognizeTheInboundMessageEventSentByTheApi(): void
+    {
+        $this->assertTrue(WebhookUtils::isInboundMessageEvent(['event' => 'message.received']));
+        $this->assertFalse(WebhookUtils::isInboundMessageEvent(['event' => 'message.status_updated']));
+    }
+
+    public function testShouldMatchThePublishedTestVector(): void
+    {
+        $secret = 'whsec_test_0123456789abcdefghijklmnopqrstuvwxyzABCDE';
+        $body = '{"event":"webhook.test","apiVersion":"2026-05-13","data":{"test":true},"timestamp":"2026-01-01T00:00:00Z","organizationId":"00000000-0000-0000-0000-000000000001"}';
+        $signature = 'sha256=a3a88f2af4a4be4858ab9f1adde72cbbfd69bc5adfe10615eef32cb475dc5589';
+
+        $this->assertSame($signature, WebhookUtils::sign($body, $secret, 1767225600));
+        $this->assertTrue(WebhookUtils::verifySignature($body, $signature, $secret, '1767225600', PHP_INT_MAX));
+    }
 }
