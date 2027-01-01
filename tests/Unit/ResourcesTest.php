@@ -40,7 +40,7 @@ final class ResourcesTest extends TestCase
         foreach (['users', 'organizations', 'apiKeys'] as $removed) {
             $this->assertFalse($reflection->hasProperty($removed), $removed);
         }
-        $this->assertSame('2.0.1', Arara::VERSION);
+        $this->assertSame('2.1.0', Arara::VERSION);
     }
 
     public function test_smart_links_list_is_paginated(): void
@@ -95,5 +95,45 @@ final class ResourcesTest extends TestCase
     private function line(RecordingClient $http, int $i): string
     {
         return $http->request($i)->getMethod() . ' ' . $http->request($i)->getUri()->getPath();
+    }
+
+    public function test_filtered_lists_are_still_sent_as_json_arrays(): void
+    {
+        $http = new RecordingClient([new Response(200, [], '{}'), new Response(200, [], '{}')]);
+        $sdk = new Arara(new Config(apiKey: 'k'), $http->client);
+
+        $sdk->contacts->importBatch([2 => ['name' => 'Ana', 'phone' => '+5511987654321']]);
+        $sdk->conversations->windowStatus([3 => '+5511987654321']);
+
+        $this->assertStringStartsWith('[{', (string) $http->request(0)->getBody());
+        $this->assertSame('{"phones":["+5511987654321"]}', (string) $http->request(1)->getBody());
+    }
+
+    public function test_path_parameters_are_encoded(): void
+    {
+        $http = new RecordingClient(array_fill(0, 4, new Response(200, [], '{}')));
+        $sdk = new Arara(new Config(apiKey: 'k'), $http->client);
+
+        $sdk->contacts->get('+5511987654321');
+        $sdk->campaigns->get('a/b');
+        $sdk->conversations->messages('a?b');
+        $sdk->numbers->warming('a/b');
+
+        $this->assertSame('/v1/contacts/%2B5511987654321', $http->request(0)->getUri()->getPath());
+        $this->assertSame('/v1/campaigns/a%2Fb', $http->request(1)->getUri()->getPath());
+        $this->assertSame('/v1/conversations/a%3Fb/messages', $http->request(2)->getUri()->getPath());
+        $this->assertSame('/v1/organizations/me/numbers/a%2Fb/warming', $http->request(3)->getUri()->getPath());
+    }
+
+    public function test_conversation_reply_can_carry_media(): void
+    {
+        $http = new RecordingClient([new Response(200, [], '{}'), new Response(200, [], '{}')]);
+        $conversations = (new Arara(new Config(apiKey: 'k'), $http->client))->conversations;
+
+        $conversations->reply('c1', mediaUrl: 'https://x.test/a.pdf');
+        $conversations->reply('c1', 'oi');
+
+        $this->assertSame('{"conversationId":"c1","body":"","mediaUrl":"https:\\/\\/x.test\\/a.pdf"}', (string) $http->request(0)->getBody());
+        $this->assertSame('{"conversationId":"c1","body":"oi"}', (string) $http->request(1)->getBody());
     }
 }

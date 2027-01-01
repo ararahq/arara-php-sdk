@@ -2,6 +2,26 @@
 
 Todas as mudanças relevantes do `ararahq/sdk` (PHP). Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [2.1.0] - 2026-12-31
+
+### Permissões
+- Só uma pessoa logada altera a recarga automática: a API recusa essa escrita a chaves de API (`403 DASHBOARD_ONLY`). Altere pelo painel. O método continua no SDK e a consulta não mudou.
+
+### Adicionado
+- `$sdk->media->upload()`, `messages->listByBatch()`, `messages->sendWithKeyTemplate()`.
+- `sender` em `messages->sendBatch()` e `mediaUrl` em `conversations->reply()`.
+
+### Corrigido
+- `WebhookUtils::isInboundMessageEvent()` reconhece `message.received`.
+- E-mail só com `html` deixou de ser recusado antes do envio.
+- Erros no formato `{"error": "texto"}` trazem a mensagem da API em vez de `HTTP 400`.
+- O retry não fica parado quando a API pede mais de 60 segundos, nem repete a recusa de frequência de marketing.
+- `contacts->importBatch()` e `conversations->windowStatus()` mandam lista JSON mesmo quando o array tem índices soltos.
+- Parâmetros de caminho (telefone, ids) vão codificados.
+
+### Descontinuado
+- `WebhookUtils::isRevenueRecoveryEvent()` e `isAbacatePayEvent()`: a API não envia esses eventos.
+
 ## [2.0.1] - 2026-11-15
 
 ### Alterado

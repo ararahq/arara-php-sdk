@@ -43,19 +43,23 @@ final class Conversations extends BaseResource
      */
     public function messages(string $conversationId, int $page = 0, int $size = 50): array
     {
-        return $this->httpGet("conversations/{$conversationId}/messages", ['query' => ['page' => $page, 'size' => $size]]);
+        return $this->httpGet('conversations/' . rawurlencode($conversationId) . '/messages', ['query' => ['page' => $page, 'size' => $size]]);
     }
 
     /**
-     * POST /v1/conversations/reply
+     * POST /v1/conversations/reply (informe `body`, `mediaUrl` ou os dois).
      *
      * @return array<string, mixed>
      */
-    public function reply(string $conversationId, string $body): array
+    public function reply(string $conversationId, string $body = '', ?string $mediaUrl = null): array
     {
-        return $this->httpPost('conversations/reply', [
-            'json' => ['conversationId' => $conversationId, 'body' => $body],
-        ]);
+        $payload = ['conversationId' => $conversationId, 'body' => $body];
+
+        if ($mediaUrl !== null) {
+            $payload['mediaUrl'] = $mediaUrl;
+        }
+
+        return $this->httpPost('conversations/reply', ['json' => $payload]);
     }
 
     /**
@@ -65,7 +69,7 @@ final class Conversations extends BaseResource
      */
     public function updateStatus(string $conversationId, string $status): array
     {
-        return $this->httpPatch("conversations/{$conversationId}/status", ['json' => ['status' => $status]]);
+        return $this->httpPatch('conversations/' . rawurlencode($conversationId) . '/status', ['json' => ['status' => $status]]);
     }
 
     /**
@@ -76,6 +80,6 @@ final class Conversations extends BaseResource
      */
     public function windowStatus(array $phones): array
     {
-        return $this->httpPost('conversations/window-status', ['json' => ['phones' => $phones]]);
+        return $this->httpPost('conversations/window-status', ['json' => ['phones' => array_values($phones)]]);
     }
 }

@@ -119,6 +119,37 @@ final class ErrorMappingTest extends TestCase
         $this->assertSameKeyOnEveryAttempt($http);
     }
 
+    public function test_string_error_body_becomes_the_message(): void
+    {
+        $e = $this->capture(new Response(400, [], '{"error":"A janela de 24h esta fechada"}'));
+
+        $this->assertSame('A janela de 24h esta fechada', $e->getMessage());
+        $this->assertNull($e->errorCode);
+    }
+
+    public function test_string_error_with_message_uses_it_as_code(): void
+    {
+        $e = $this->capture(new Response(400, [], '{"error":"configure_webhook_first","message":"Configure o webhook"}'));
+
+        $this->assertSame('configure_webhook_first', $e->errorCode);
+        $this->assertSame('Configure o webhook', $e->getMessage());
+    }
+
+    public function test_auth_filter_body_has_no_error_code(): void
+    {
+        $e = $this->capture(new Response(401, [], '{"timestamp":"x","status":401,"error":"Unauthorized","path":"/v1/templates"}'));
+
+        $this->assertNull($e->errorCode);
+        $this->assertSame('Unauthorized', $e->getMessage());
+    }
+
+    public function test_retry_after_falls_back_to_error_details(): void
+    {
+        $e = $this->capture(new Response(409, [], '{"error":{"code":"CONFLICT","details":{"retryAfterSeconds":7}}}'));
+
+        $this->assertSame(7, $e->retryAfter);
+    }
+
     /**
      * @return array{AraraException, RecordingClient}
      */

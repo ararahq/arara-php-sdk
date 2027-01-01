@@ -34,7 +34,7 @@ final class Contacts extends BaseResource
      */
     public function importBatch(array $contacts): array
     {
-        return $this->httpPost('contacts/batch', ['json' => $contacts]);
+        return $this->httpPost('contacts/batch', ['json' => array_values($contacts)]);
     }
 
     /**
@@ -74,7 +74,7 @@ final class Contacts extends BaseResource
      */
     public function get(string $phone): array
     {
-        return $this->httpGet("contacts/{$phone}");
+        return $this->httpGet('contacts/' . rawurlencode($phone));
     }
 
     /**
@@ -85,7 +85,7 @@ final class Contacts extends BaseResource
      */
     public function update(string $phone, array $data): array
     {
-        return $this->httpPatch("contacts/{$phone}", ['json' => $data]);
+        return $this->httpPatch('contacts/' . rawurlencode($phone), ['json' => $data]);
     }
 
     /**
@@ -95,6 +95,6 @@ final class Contacts extends BaseResource
      */
     public function messages(string $phone, int $limit = 30): array
     {
-        return $this->httpGet("contacts/{$phone}/messages", ['query' => ['limit' => $limit]]);
+        return $this->httpGet('contacts/' . rawurlencode($phone) . '/messages', ['query' => ['limit' => $limit]]);
     }
 }

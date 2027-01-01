@@ -29,6 +29,9 @@ final class Wallet extends BaseResource
     /**
      * PATCH /v1/wallet/auto-recharge
      *
+     * Só uma pessoa logada altera: a API recusa a chaves de API (403 DASHBOARD_ONLY).
+     * Altere pelo painel.
+     *
      * @param array<string, mixed> $data
      * @return array<string, mixed>
      */

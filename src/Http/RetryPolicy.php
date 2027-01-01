@@ -14,6 +14,9 @@ use Psr\Http\Message\ResponseInterface;
  * Política de retry do SDK: reenvia em erro de conexão, 5xx e 429,
  * com backoff exponencial e respeito ao header Retry-After.
  *
+ * Não repete quando a API pede para esperar mais que MAX_RETRY_AFTER_SECONDS (limites diários podem pedir
+ * horas: a exceção sai na hora, com `retryAfter`) nem na recusa de frequência de marketing.
+ *
  * POST e PATCH só são repetidos quando a request carrega Idempotency-Key:
  * sem ela, um retry depois do aceite duplicaria o envio (e a cobrança).
  */
@@ -24,6 +27,10 @@ final class RetryPolicy
     private const HTTP_TOO_MANY_REQUESTS = 429;
 
     private const HTTP_INTERNAL_SERVER_ERROR = 500;
+
+    public const MAX_RETRY_AFTER_SECONDS = 60;
+
+    private const NEVER_RETRIED_CODES = ['MARKETING_FREQUENCY_EXCEEDED'];
 
     private const NON_IDEMPOTENT_METHODS = ['POST', 'PATCH'];
 
@@ -47,7 +54,9 @@ final class RetryPolicy
                 return true;
             }
 
-            return self::isRetryableStatus($response?->getStatusCode());
+            return $response !== null
+                && self::isRetryableStatus($response->getStatusCode())
+                && ! self::asksToGiveUp($response);
         };
     }
 
@@ -64,6 +73,26 @@ final class RetryPolicy
         };
     }
 
+    private static function asksToGiveUp(ResponseInterface $response): bool
+    {
+        $retryAfter = $response->getHeaderLine('Retry-After');
+
+        if (is_numeric($retryAfter) && (int) $retryAfter > self::MAX_RETRY_AFTER_SECONDS) {
+            return true;
+        }
+
+        $body = $response->getBody();
+        $decoded = json_decode((string) $body, true);
+
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
+        $error = is_array($decoded) ? ($decoded['error'] ?? null) : null;
+
+        return is_array($error) && in_array($error['code'] ?? null, self::NEVER_RETRIED_CODES, true);
+    }
+
     private static function isSafeToRepeat(RequestInterface $request): bool
     {
         if (! in_array(strtoupper($request->getMethod()), self::NON_IDEMPOTENT_METHODS, true)) {
@@ -73,12 +102,8 @@ final class RetryPolicy
         return trim($request->getHeaderLine(IdempotencyKey::HEADER)) !== '';
     }
 
-    private static function isRetryableStatus(?int $statusCode): bool
+    private static function isRetryableStatus(int $statusCode): bool
     {
-        if ($statusCode === null) {
-            return false;
-        }
-
         return $statusCode === self::HTTP_TOO_MANY_REQUESTS
             || $statusCode >= self::HTTP_INTERNAL_SERVER_ERROR;
     }

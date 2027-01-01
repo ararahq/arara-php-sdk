@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Arara\Exceptions;
 
 /**
- * HTTP 401. Hoje a API responde 403 (ForbiddenException) para chave inválida.
+ * HTTP 401: chave inválida, revogada, expirada ou IP fora da lista permitida.
  */
 final class AuthenticationException extends AraraException
 {

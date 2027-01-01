@@ -60,11 +60,11 @@ final class AraraExceptionTest extends TestCase
         $this->assertNull($exception->errorCode);
     }
 
-    public function test_exception_falls_back_to_status_when_envelope_is_malformed(): void
+    public function test_exception_uses_a_plain_error_string_as_message(): void
     {
         $exception = new AraraException(500, ['error' => 'unexpected string']);
 
-        $this->assertSame('HTTP 500', $exception->getMessage());
+        $this->assertSame('unexpected string', $exception->getMessage());
         $this->assertNull($exception->errorCode);
     }
 

@@ -29,10 +29,12 @@ final class WebhookUtils
      */
     public static function isInboundMessageEvent(array $event): bool
     {
-        return ($event['event'] ?? '') === 'inbound_message';
+        return ($event['event'] ?? '') === 'message.received';
     }
 
     /**
+     * @deprecated A API não envia este evento; será removido na próxima major.
+     *
      * @param array<string, mixed> $event
      */
     public static function isRevenueRecoveryEvent(array $event): bool
@@ -41,6 +43,8 @@ final class WebhookUtils
     }
 
     /**
+     * @deprecated A API não envia este evento (cobranças chegam como `charge.*`); será removido na próxima major.
+     *
      * @param array<string, mixed> $event
      */
     public static function isAbacatePayEvent(array $event): bool

@@ -221,4 +221,51 @@ final class MessagesTest extends TestCase
         $this->assertSame('GET', $http->request(0)->getMethod());
         $this->assertSame('/v1/messages/abc', $http->request(0)->getUri()->getPath());
     }
+
+    public function test_should_send_html_only_email(): void
+    {
+        $http = new RecordingClient([new Response(202, [], '{}')]);
+
+        (new Messages($http->client))->send('ana@example.com', extra: ['channel' => 'email', 'subject' => 'Oi', 'html' => '<p>oi</p>']);
+
+        $this->assertSame(1, $http->count());
+        $this->assertSame('<p>oi</p>', json_decode((string) $http->request(0)->getBody(), true)['html']);
+    }
+
+    public function test_send_batch_accepts_a_sender(): void
+    {
+        $http = new RecordingClient([new Response(202, [], '{}'), new Response(202, [], '{}')]);
+        $messages = new Messages($http->client);
+
+        $messages->sendBatch('welcome', [['receiver' => '+5511987654321']], sender: '+5511900000000');
+        $messages->sendBatch('welcome', [['receiver' => '+5511987654321']]);
+
+        $this->assertSame('+5511900000000', json_decode((string) $http->request(0)->getBody(), true)['sender']);
+        $this->assertArrayNotHasKey('sender', json_decode((string) $http->request(1)->getBody(), true));
+    }
+
+    public function test_list_by_batch_queries_the_batch_id(): void
+    {
+        $http = new RecordingClient([new Response(200, [], '[{"id":"ara_msg_1","status":"WAITING_LIMIT"}]')]);
+
+        $result = (new Messages($http->client))->listByBatch('b1');
+
+        $this->assertSame('WAITING_LIMIT', $result[0]['status']);
+        $this->assertSame('/v1/messages', $http->request(0)->getUri()->getPath());
+        $this->assertSame('batchId=b1', $http->request(0)->getUri()->getQuery());
+    }
+
+    public function test_send_with_key_template_posts_to_the_key_webhook_route_and_retries_with_one_key(): void
+    {
+        $http = new RecordingClient([new Response(503), new Response(202, [], '{"status":"PENDING"}')]);
+
+        $result = (new Messages($http->client))->sendWithKeyTemplate(['phone' => '+5511987654321', 'variables' => ['Ana']]);
+
+        $this->assertSame('PENDING', $result['status']);
+        $this->assertSame('/v1/messages/webhook', $http->request(0)->getUri()->getPath());
+        $this->assertSame('{"phone":"+5511987654321","variables":["Ana"]}', (string) $http->request(0)->getBody());
+        $key = $http->request(0)->getHeaderLine('Idempotency-Key');
+        $this->assertMatchesRegularExpression(self::UUID_V4, $key);
+        $this->assertSame($key, $http->request(1)->getHeaderLine('Idempotency-Key'));
+    }
 }

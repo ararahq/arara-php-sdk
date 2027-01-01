@@ -74,7 +74,7 @@ final class Messages extends BaseResource
      * @param array<int, array<string, mixed>> $messages
      * @return array<string, mixed>
      */
-    public function sendBatch(string $templateName, array $messages, ?string $idempotencyKey = null): array
+    public function sendBatch(string $templateName, array $messages, ?string $idempotencyKey = null, ?string $sender = null): array
     {
         if (trim($templateName) === '') {
             throw new ValidationException(['message' => 'The templateName field is required.']);
@@ -88,9 +88,13 @@ final class Messages extends BaseResource
             throw new ValidationException(['message' => 'A batch accepts at most ' . self::MAX_BATCH_SIZE . ' messages.']);
         }
 
-        return $this->httpPost('messages/batch', $this->withIdempotencyKey([
-            'json' => ['templateName' => $templateName, 'messages' => array_values($messages)],
-        ], $idempotencyKey));
+        $payload = ['templateName' => $templateName, 'messages' => array_values($messages)];
+
+        if ($sender !== null) {
+            $payload['sender'] = $sender;
+        }
+
+        return $this->httpPost('messages/batch', $this->withIdempotencyKey(['json' => $payload], $idempotencyKey));
     }
 
     /**
@@ -100,9 +104,13 @@ final class Messages extends BaseResource
     {
         $present = [];
 
-        foreach (['templateName', 'body'] as $key) {
-            if (is_string($payload[$key] ?? null) && trim($payload[$key]) !== '') {
-                $present[] = $key;
+        // `body` e `html` (e-mail) ocupam o mesmo lugar no contrato.
+        foreach (['templateName' => ['templateName'], 'body' => ['body', 'html']] as $slot => $keys) {
+            foreach ($keys as $key) {
+                if (is_string($payload[$key] ?? null) && trim($payload[$key]) !== '') {
+                    $present[] = $slot;
+                    break;
+                }
             }
         }
 
@@ -129,5 +137,29 @@ final class Messages extends BaseResource
     public function get(string $id): array
     {
         return $this->httpGet('messages/' . rawurlencode($id));
+    }
+
+    /**
+     * GET /v1/messages?batchId= (lista sem paginação das mensagens de um lote).
+     *
+     * @return array<int|string, mixed>
+     */
+    public function listByBatch(string $batchId): array
+    {
+        return $this->httpGet('messages', ['query' => ['batchId' => $batchId]]);
+    }
+
+    /**
+     * POST /v1/messages/webhook: envio por uma chave que já tem número e template vinculados no painel.
+     *
+     * Aceita `['phone' => ..., 'name' => ..., 'variables' => [...]]` para um envio ou `['leads' => [...]]` para
+     * vários. A mesma Idempotency-Key com outro conteúdo é recusada com 409.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public function sendWithKeyTemplate(array $payload, ?string $idempotencyKey = null): array
+    {
+        return $this->httpPost('messages/webhook', $this->withIdempotencyKey(['json' => $payload], $idempotencyKey));
     }
 }

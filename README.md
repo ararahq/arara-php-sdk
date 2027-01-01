@@ -30,20 +30,25 @@ $sdk = new Arara($config);
 
 ## Permissões da chave
 
-A API confere a permissão da chave por método e caminho (`ApiKeyAuthFilter`). Chave `ADMIN` libera tudo. Sem permissão, a API responde 403 e o SDK lança `ForbiddenException`.
+A permissão é conferida por método e caminho. Chave `ADMIN` libera tudo. Sem permissão, a API responde 403 e o SDK lança `ForbiddenException`.
 
 | Recurso | Leitura (GET) | Escrita (POST/PATCH/PUT/DELETE) |
 |---|---|---|
-| `messages` | `READ` | `MESSAGES_SEND` |
+| `messages`, `media` | `READ` | `MESSAGES_SEND` |
 | `templates` | `READ` | `TEMPLATES_WRITE` |
 | `campaigns` | `READ` | `CAMPAIGNS_SEND` |
 | `numbers` | `READ` | `ADMIN` |
-| `contacts` | `ADMIN` | `CONTACTS_WRITE` |
-| `conversations` | `ADMIN` | `ADMIN` |
-| `wallet` | `ADMIN` | `ADMIN` |
+| `contacts` | `READ` | `CONTACTS_WRITE` |
+| `conversations` | `READ` | `ADMIN` |
+| `wallet->transactions()` | `READ` | n/a |
+| `wallet` auto-recharge | `ADMIN` | nenhuma chave (só pessoa logada) |
 | `smartLinks` | `ADMIN` | `ADMIN` |
 | `optOuts` | `ADMIN` | `ADMIN` |
 | `auth()->me()` | `ADMIN` | n/a |
+
+Só uma pessoa logada altera a recarga automática: a API recusa essa escrita a chaves de API (`403 DASHBOARD_ONLY`). Altere pelo painel.
+
+Alguns recursos também dependem do plano da conta e do papel de quem criou a chave.
 
 ## Resources
 
@@ -77,6 +82,17 @@ $response = $sdk->messages->send(
     extra: ['sender' => '+5511900000000'],
 );
 
+// SMS e e-mail: só `body` (e-mail aceita também `subject`, `html` e `replyToEmail`)
+$sdk->messages->send('+5511987654321', body: 'Seu código é 123456', extra: ['channel' => 'sms']);
+$sdk->messages->send('ana@example.com', extra: ['channel' => 'email', 'subject' => 'Olá', 'html' => '<p>Olá</p>']);
+
+// Enviar um arquivo
+$media = $sdk->media->upload(fopen('nota.pdf', 'r'), 'nota.pdf', 'application/pdf');
+$sdk->messages->send('+5511987654321', body: 'Sua nota', mediaUrl: $media['url']);
+
+// Chave vinculada a número e template: só o telefone e as variáveis
+$sdk->messages->sendWithKeyTemplate(['phone' => '+5511987654321', 'variables' => ['Ana']], 'pedido-43');
+
 // Consultar uma mensagem
 $message = $sdk->messages->get($response['id']);
 
@@ -85,6 +101,7 @@ $batch = $sdk->messages->sendBatch('welcome', [
     ['receiver' => '+5511987654321', 'variables' => ['Ana']],
     ['receiver' => '+5521987654321', 'variables' => ['Bruno']],
 ]);
+$messages = $sdk->messages->listByBatch($batch['batchId']);
 ```
 
 ### 2. Templates (`$sdk->templates`)
@@ -149,12 +166,15 @@ if (!$isValid) {
 
 $data = json_decode($payload, true);
 
+// A entrega pode repetir e chegar fora de ordem: use o header X-Arara-Delivery-Id para descartar repetidas.
+// A URL e o segredo do webhook são configurados no painel.
+
 if (WebhookUtils::isMessageStatusEvent($data)) {
     $status = $data['data']['status'];
     // Handle status update
 }
 
-if (WebhookUtils::isInboundMessageEvent($data)) {
+if (WebhookUtils::isInboundMessageEvent($data)) { // message.received
     $from = $data['data']['from'];
     $body = $data['data']['body'];
     // Handle inbound message
@@ -168,14 +188,17 @@ Toda falha HTTP vira uma `Arara\Exceptions\AraraException` com `statusCode`, `er
 | Situação | Exceção |
 |---|---|
 | 400 | `BadRequestException` |
-| 401 | `AuthenticationException` |
-| 403 sem envelope ou vazio (chave inválida/sem permissão, recurso de outra organização) | `ForbiddenException` com `errorCode` nulo e a mensagem do corpo, se houver |
+| 401 (chave inválida, revogada, expirada ou IP fora da lista) | `AuthenticationException` |
+| 403 sem envelope ou vazio (chave sem permissão, recurso de outra organização, rota inexistente) | `ForbiddenException` com `errorCode` nulo e a mensagem do corpo, se houver |
 | 403 com código no envelope (ex.: `RESOURCE_FORBIDDEN`) | `ForbiddenException` com `errorCode` |
 | 403 `PLAN_FEATURE_LOCKED` | `PlanFeatureLockedException` (subclasse de `ForbiddenException`: `feature`, `currentPlan`, `upgradeTo`) |
 | 404 (com ou sem corpo) | `NotFoundException` |
 | 422 | `ValidationException` |
 | 429 | `RateLimitException` (`retryAfter`) |
+| outros (ex.: 402 saldo insuficiente, 409 conflito) | `AraraException` |
 | 5xx | `InternalServerException` |
+
+O SDK repete sozinho em erro de conexão, 429 e 5xx, mas POST e PATCH só quando há `Idempotency-Key`. Se a API pedir mais de 60 segundos de espera (limites diários), ou recusar por frequência de marketing, a exceção sai na hora.
 
 ```php
 use Arara\Exceptions\AraraException;
