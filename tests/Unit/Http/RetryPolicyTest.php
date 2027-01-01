@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Arara\Tests\Unit\Http;
 
+use Arara\Tests\Support\RecordingClient;
+use Arara\Resources\Messages;
+use Arara\Exceptions\RateLimitException;
 use Arara\Config;
 use Arara\Http\RetryPolicy;
 use GuzzleHttp\Client;
@@ -120,5 +123,32 @@ final class RetryPolicyTest extends TestCase
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame(0, $mock->count());
+    }
+
+    public function test_does_not_retry_when_the_api_asks_to_wait_longer_than_the_limit(): void
+    {
+        $http = new RecordingClient([new Response(429, ['Retry-After' => '3600'], '{"error":{"code":"SEND_RATE_LIMITED"}}')]);
+
+        try {
+            (new Messages($http->client))->send('+5511987654321', 'welcome');
+            $this->fail('Expected RateLimitException');
+        } catch (RateLimitException $e) {
+            $this->assertSame(3600, $e->retryAfter);
+            $this->assertSame(1, $http->count());
+        }
+    }
+
+    public function test_does_not_retry_marketing_frequency_refusal(): void
+    {
+        $http = new RecordingClient([new Response(429, [], '{"error":{"code":"MARKETING_FREQUENCY_EXCEEDED","message":"x"}}')]);
+
+        try {
+            (new Messages($http->client))->send('+5511987654321', 'welcome');
+            $this->fail('Expected RateLimitException');
+        } catch (RateLimitException $e) {
+            $this->assertSame('MARKETING_FREQUENCY_EXCEEDED', $e->errorCode);
+            $this->assertSame('x', $e->getMessage());
+            $this->assertSame(1, $http->count());
+        }
     }
 }
