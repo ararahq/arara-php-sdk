@@ -74,7 +74,7 @@ final class Messages extends BaseResource
      * @param array<int, array<string, mixed>> $messages
      * @return array<string, mixed>
      */
-    public function sendBatch(string $templateName, array $messages, ?string $idempotencyKey = null): array
+    public function sendBatch(string $templateName, array $messages, ?string $idempotencyKey = null, ?string $sender = null): array
     {
         if (trim($templateName) === '') {
             throw new ValidationException(['message' => 'The templateName field is required.']);
@@ -88,9 +88,13 @@ final class Messages extends BaseResource
             throw new ValidationException(['message' => 'A batch accepts at most ' . self::MAX_BATCH_SIZE . ' messages.']);
         }
 
-        return $this->httpPost('messages/batch', $this->withIdempotencyKey([
-            'json' => ['templateName' => $templateName, 'messages' => array_values($messages)],
-        ], $idempotencyKey));
+        $payload = ['templateName' => $templateName, 'messages' => array_values($messages)];
+
+        if ($sender !== null) {
+            $payload['sender'] = $sender;
+        }
+
+        return $this->httpPost('messages/batch', $this->withIdempotencyKey(['json' => $payload], $idempotencyKey));
     }
 
     /**
@@ -133,5 +137,15 @@ final class Messages extends BaseResource
     public function get(string $id): array
     {
         return $this->httpGet('messages/' . rawurlencode($id));
+    }
+
+    /**
+     * GET /v1/messages?batchId= (lista sem paginação das mensagens de um lote).
+     *
+     * @return array<int|string, mixed>
+     */
+    public function listByBatch(string $batchId): array
+    {
+        return $this->httpGet('messages', ['query' => ['batchId' => $batchId]]);
     }
 }

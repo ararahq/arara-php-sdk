@@ -231,4 +231,27 @@ final class MessagesTest extends TestCase
         $this->assertSame(1, $http->count());
         $this->assertSame('<p>oi</p>', json_decode((string) $http->request(0)->getBody(), true)['html']);
     }
+
+    public function test_send_batch_accepts_a_sender(): void
+    {
+        $http = new RecordingClient([new Response(202, [], '{}'), new Response(202, [], '{}')]);
+        $messages = new Messages($http->client);
+
+        $messages->sendBatch('welcome', [['receiver' => '+5511987654321']], sender: '+5511900000000');
+        $messages->sendBatch('welcome', [['receiver' => '+5511987654321']]);
+
+        $this->assertSame('+5511900000000', json_decode((string) $http->request(0)->getBody(), true)['sender']);
+        $this->assertArrayNotHasKey('sender', json_decode((string) $http->request(1)->getBody(), true));
+    }
+
+    public function test_list_by_batch_queries_the_batch_id(): void
+    {
+        $http = new RecordingClient([new Response(200, [], '[{"id":"ara_msg_1","status":"WAITING_LIMIT"}]')]);
+
+        $result = (new Messages($http->client))->listByBatch('b1');
+
+        $this->assertSame('WAITING_LIMIT', $result[0]['status']);
+        $this->assertSame('/v1/messages', $http->request(0)->getUri()->getPath());
+        $this->assertSame('batchId=b1', $http->request(0)->getUri()->getQuery());
+    }
 }
