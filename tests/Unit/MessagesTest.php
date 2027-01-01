@@ -221,4 +221,14 @@ final class MessagesTest extends TestCase
         $this->assertSame('GET', $http->request(0)->getMethod());
         $this->assertSame('/v1/messages/abc', $http->request(0)->getUri()->getPath());
     }
+
+    public function test_should_send_html_only_email(): void
+    {
+        $http = new RecordingClient([new Response(202, [], '{}')]);
+
+        (new Messages($http->client))->send('ana@example.com', extra: ['channel' => 'email', 'subject' => 'Oi', 'html' => '<p>oi</p>']);
+
+        $this->assertSame(1, $http->count());
+        $this->assertSame('<p>oi</p>', json_decode((string) $http->request(0)->getBody(), true)['html']);
+    }
 }

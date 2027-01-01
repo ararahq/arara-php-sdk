@@ -100,9 +100,13 @@ final class Messages extends BaseResource
     {
         $present = [];
 
-        foreach (['templateName', 'body'] as $key) {
-            if (is_string($payload[$key] ?? null) && trim($payload[$key]) !== '') {
-                $present[] = $key;
+        // `body` e `html` (e-mail) ocupam o mesmo lugar no contrato.
+        foreach (['templateName' => ['templateName'], 'body' => ['body', 'html']] as $slot => $keys) {
+            foreach ($keys as $key) {
+                if (is_string($payload[$key] ?? null) && trim($payload[$key]) !== '') {
+                    $present[] = $slot;
+                    break;
+                }
             }
         }
 
