@@ -29,7 +29,7 @@ final class SmartLinks extends BaseResource
      */
     public function update(string $id, array $data): array
     {
-        return $this->httpPut("smart-links/whatsapp/{$id}", ['json' => $data]);
+        return $this->httpPut('smart-links/whatsapp/' . rawurlencode($id), ['json' => $data]);
     }
 
     /**
@@ -49,6 +49,6 @@ final class SmartLinks extends BaseResource
      */
     public function stats(string $id): array
     {
-        return $this->httpGet("smart-links/whatsapp/{$id}/stats");
+        return $this->httpGet('smart-links/whatsapp/' . rawurlencode($id) . '/stats');
     }
 }

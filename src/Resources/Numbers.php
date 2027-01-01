@@ -24,7 +24,7 @@ final class Numbers extends BaseResource
      */
     public function update(string $id, array $data): array
     {
-        return $this->httpPatch("organizations/me/numbers/{$id}", ['json' => $data]);
+        return $this->httpPatch('organizations/me/numbers/' . rawurlencode($id), ['json' => $data]);
     }
 
     /**
@@ -34,7 +34,7 @@ final class Numbers extends BaseResource
      */
     public function delete(string $id): array
     {
-        return $this->httpDelete("organizations/me/numbers/{$id}");
+        return $this->httpDelete('organizations/me/numbers/' . rawurlencode($id));
     }
 
     /**
@@ -65,7 +65,7 @@ final class Numbers extends BaseResource
      */
     public function sync(string $id): array
     {
-        return $this->httpPost("organizations/me/numbers/{$id}/sync");
+        return $this->httpPost('organizations/me/numbers/' . rawurlencode($id) . '/sync');
     }
 
     /**
@@ -75,6 +75,6 @@ final class Numbers extends BaseResource
      */
     public function warming(string $id): array
     {
-        return $this->httpGet("organizations/me/numbers/{$id}/warming");
+        return $this->httpGet('organizations/me/numbers/' . rawurlencode($id) . '/warming');
     }
 }

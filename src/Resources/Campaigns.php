@@ -50,7 +50,7 @@ final class Campaigns extends BaseResource
      */
     public function get(string $id): array
     {
-        return $this->httpGet("campaigns/{$id}");
+        return $this->httpGet('campaigns/' . rawurlencode($id));
     }
 
     /**
@@ -60,6 +60,6 @@ final class Campaigns extends BaseResource
      */
     public function cancel(string $id): array
     {
-        return $this->httpPost("campaigns/{$id}/cancel");
+        return $this->httpPost('campaigns/' . rawurlencode($id) . '/cancel');
     }
 }

@@ -96,4 +96,32 @@ final class ResourcesTest extends TestCase
     {
         return $http->request($i)->getMethod() . ' ' . $http->request($i)->getUri()->getPath();
     }
+
+    public function test_filtered_lists_are_still_sent_as_json_arrays(): void
+    {
+        $http = new RecordingClient([new Response(200, [], '{}'), new Response(200, [], '{}')]);
+        $sdk = new Arara(new Config(apiKey: 'k'), $http->client);
+
+        $sdk->contacts->importBatch([2 => ['name' => 'Ana', 'phone' => '+5511987654321']]);
+        $sdk->conversations->windowStatus([3 => '+5511987654321']);
+
+        $this->assertStringStartsWith('[{', (string) $http->request(0)->getBody());
+        $this->assertSame('{"phones":["+5511987654321"]}', (string) $http->request(1)->getBody());
+    }
+
+    public function test_path_parameters_are_encoded(): void
+    {
+        $http = new RecordingClient(array_fill(0, 4, new Response(200, [], '{}')));
+        $sdk = new Arara(new Config(apiKey: 'k'), $http->client);
+
+        $sdk->contacts->get('+5511987654321');
+        $sdk->campaigns->get('a/b');
+        $sdk->conversations->messages('a?b');
+        $sdk->numbers->warming('a/b');
+
+        $this->assertSame('/v1/contacts/%2B5511987654321', $http->request(0)->getUri()->getPath());
+        $this->assertSame('/v1/campaigns/a%2Fb', $http->request(1)->getUri()->getPath());
+        $this->assertSame('/v1/conversations/a%3Fb/messages', $http->request(2)->getUri()->getPath());
+        $this->assertSame('/v1/organizations/me/numbers/a%2Fb/warming', $http->request(3)->getUri()->getPath());
+    }
 }

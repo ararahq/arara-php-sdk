@@ -43,7 +43,7 @@ final class Conversations extends BaseResource
      */
     public function messages(string $conversationId, int $page = 0, int $size = 50): array
     {
-        return $this->httpGet("conversations/{$conversationId}/messages", ['query' => ['page' => $page, 'size' => $size]]);
+        return $this->httpGet('conversations/' . rawurlencode($conversationId) . '/messages', ['query' => ['page' => $page, 'size' => $size]]);
     }
 
     /**
@@ -65,7 +65,7 @@ final class Conversations extends BaseResource
      */
     public function updateStatus(string $conversationId, string $status): array
     {
-        return $this->httpPatch("conversations/{$conversationId}/status", ['json' => ['status' => $status]]);
+        return $this->httpPatch('conversations/' . rawurlencode($conversationId) . '/status', ['json' => ['status' => $status]]);
     }
 
     /**
@@ -76,6 +76,6 @@ final class Conversations extends BaseResource
      */
     public function windowStatus(array $phones): array
     {
-        return $this->httpPost('conversations/window-status', ['json' => ['phones' => $phones]]);
+        return $this->httpPost('conversations/window-status', ['json' => ['phones' => array_values($phones)]]);
     }
 }
